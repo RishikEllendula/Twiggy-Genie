@@ -110,7 +110,9 @@ export const orders = pgTable(
     deliveryAddress: text("delivery_address").notNull(),
     deliveryLat: real("delivery_lat").notNull(),
     deliveryLng: real("delivery_lng").notNull(),
-    etaMinutes: integer("eta_minutes").notNull(),
+    prepMinutes: integer("prep_minutes").notNull(),
+    travelMinutes: integer("travel_minutes").notNull(),
+    etaMinutes: integer("eta_minutes").notNull(), // prep + travel, as promised at order time
     // status is DERIVED from placedAt (see core/lifecycle) except when cancelled
     placedAt: timestamp("placed_at", { withTimezone: true }).notNull().defaultNow(),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
