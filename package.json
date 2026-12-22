@@ -1,0 +1,43 @@
+{
+  "name": "twiggy-genie",
+  "version": "0.1.0",
+  "description": "Twiggy commerce API + MCP server + Genie agent",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "db:push": "drizzle-kit push",
+    "seed": "tsx --env-file=.env src/db/seed.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RishikEllendula/Twiggy-Genie.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/RishikEllendula/Twiggy-Genie/issues"
+  },
+  "homepage": "https://github.com/RishikEllendula/Twiggy-Genie#readme",
+  "private": true,
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "bcryptjs": "^3.0.3",
+    "drizzle-orm": "^0.45.4",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "dotenv": "^18.0.10",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
