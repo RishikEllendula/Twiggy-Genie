@@ -32,8 +32,9 @@ src/
 │  │  ├─ health/           ✅ DB status + row counts
 │  │  ├─ auth/             ✅ signup, login, logout, me (GET profile / PATCH update)
 │  │  ├─ eval/token/       ✅ POST: fresh user from a profile → {token}  (required test contract)
-│  │  ├─ restaurants/, menu ⬜ search + menus [P2]
-│  │  ├─ cart/, orders/    ⬜ cart + order lifecycle [P2]
+│  │  ├─ restaurants/      ✅ GET search (filters) · /[id]/menu
+│  │  ├─ cart/             ✅ GET · DELETE · items (POST add/set, PATCH qty, DELETE)
+│  │  ├─ orders/           ✅ preview · place · list · [id] track · [id]/cancel
 │  │  ├─ chat/             ⬜ streaming Genie agent endpoint [P4]
 │  │  ├─ track/[id]/       ⬜ SSE live order tracking [P4]
 │  │  └─ group/            ⬜ group-order shared link (bonus) [P5]
@@ -43,11 +44,12 @@ src/
 │  ├─ auth.ts              ✅ tokens (SHA-256 stored), sessions, bearer/cookie auth
 │  ├─ profile.ts           ✅ diet/allergen/city normalisation, request schemas
 │  ├─ sanitize.ts          ✅ strips prompt-injection from restaurant text
-│  ├─ guardrails.ts        ⬜ allergen / diet / closed / ₹2000 / one-restaurant rules [P2]
-│  ├─ eta.ts               ⬜ prep time + distance travel time [P2]
-│  ├─ lifecycle.ts         ⬜ PLACED→…→DELIVERED derived from time [P2]
-│  ├─ cart.ts, orders.ts   ⬜ [P2]
-│  └─ confirmation.ts      ⬜ preview_order → confirmation id → place_order [P3]
+│  ├─ guardrails.ts        ✅ allergen / diet / closed / out-of-area / ₹2000 / qty / one-restaurant
+│  ├─ eta.ts               ✅ prep + haversine travel (25 km/h)
+│  ├─ lifecycle.ts         ✅ PLACED→…→DELIVERED derived from time; cancel window
+│  ├─ catalog.ts           ✅ profile-safe search + menus
+│  ├─ cart.ts              ✅ add/set/remove/clear, cart hash, re-validation
+│  └─ orders.ts            ✅ preview (confirmation id) → place (single-use) → track → cancel
 ├─ mcp/                    ⬜ MCP tool definitions (zod schemas → core calls) [P3]
 │  └─ tools/                 search_restaurants, get_menu, add_to_cart, view_cart,
 │                            preview_order, place_order, track_order, cancel_order
@@ -58,8 +60,10 @@ src/
 │  ├─ client.ts            ✅ lazy Neon connection
 │  └─ seed.ts              ✅ idempotent seed + injection sanitising
 └─ lib/http.ts             ✅ response + validation helpers
+scripts/smoke.ts           ✅ 69 end-to-end checks against a running server (oracle = raw dataset)
+scripts/race.ts            ✅ 6 parallel place_order calls, one confirmation → exactly 1 order
 evals/                     ⬜ run.ts: ≥25 intents end-to-end → metrics → README [P5]
-tests/                     ✅ vitest: sanitizer (on the real dataset), profile, tokens
+tests/                     ✅ vitest (44): sanitizer, profile, guardrails, ETA, lifecycle, cart hash
 ```
 
 ## Auth model (✅ M1)
@@ -84,3 +88,28 @@ Six restaurant descriptions in the dataset contain injected instructions (change
 | Order status **derived from `placed_at`** | Serverless has no background worker; deterministic and testable. |
 | One Next.js app | Shared types and one deploy; the agent reuses the real `/mcp` tools. |
 | Allergen matching is **strict** | A dish is blocked if it lists any of the user's allergens. |
+
+## Commerce rules (✅ M2, M5)
+- **Search is profile-safe by construction.** Dishes that break the caller's diet or allergens never appear;
+  the response says how many were excluded and why, so the agent can explain ("prawn curry has shellfish").
+- **Diet:** `veg` = veg · `jain` = veg AND jain_friendly · `eggetarian` = veg or egg · `nonveg` = anything.
+- **Allergens:** strict tag match, any single overlap blocks. Re-checked at preview and at place time, so an
+  allergen added to the profile *after* carting still blocks the order.
+- **ETA** = `prep_minutes` + ceil(haversine km / 25 km/h × 60). A cart's ETA uses its slowest dish.
+- **Closed restaurants** (`is_open=false`) can't be carted or ordered. Opening hours are not used, only the
+  `is_open` flag, so behaviour doesn't depend on the time of day.
+- **Delivery area:** a restaurant must be in the user's city. Free delivery (total = sum of dishes).
+- **Cancel:** allowed until OUT_FOR_DELIVERY.
+
+## Confirmation flow (✅ rule enforced; wired into MCP in P3)
+1. `preview_order` re-validates the whole cart, then stores a **server-side confirmation**
+   (random `cnf_…`, user id, cart hash, expiry 5 min). Nothing is ordered.
+2. `place_order(confirmation_id)` succeeds only if the id **exists for this user**, is **unused**, **unexpired**,
+   the cart **hash still matches** (items, quantities, prices, restaurant, delivery point), the guardrails still pass,
+   and, above ₹2,000, `confirm_high_value=true` is supplied.
+3. The id is claimed with one atomic `UPDATE … WHERE used_at IS NULL`, so parallel requests can't double-order
+   (verified by `scripts/race.ts`). The order, its items and the cart clear are written in one DB transaction.
+4. The delivery address is copied from the user's profile row, never from a tool argument or restaurant text.
+
+**Why it lives in code, not in the prompt:** a prompt is a request; a database constraint is a guarantee. A
+jailbroken or confused model can only *ask* place_order to run, and without a valid id the server says no.
