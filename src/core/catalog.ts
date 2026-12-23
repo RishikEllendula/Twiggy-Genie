@@ -24,8 +24,9 @@ export interface SearchParams {
 }
 
 const singular = (w: string) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w);
+// keeps single digits so "Spice House 7" stays distinguishable from "Spice House 70"
 const tokens = (s: string) =>
-  s.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 1).map(singular);
+  s.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 1 || /\d/.test(t)).map(singular);
 
 export function dishView(eater: Eater, d: Dish, r: Restaurant) {
   const km = haversineKm(eater.lat, eater.lng, r.lat, r.lng);
@@ -45,6 +46,10 @@ export function dishView(eater: Eater, d: Dish, r: Restaurant) {
     available_to_you: viol.length === 0,
     ...(viol.length ? { blocked_reason: viol.map((v) => v.message).join(" ") } : {}),
   };
+}
+
+function closestView(eater: Eater, d: Dish, r: Restaurant) {
+  return { ...dishView(eater, d, r), restaurant_name: r.name, cuisine: r.cuisine };
 }
 
 export function restaurantView(eater: Eater, r: Restaurant) {
@@ -84,26 +89,34 @@ export async function searchRestaurants(eater: Eater, p: SearchParams = {}) {
   const cuisine = p.cuisine?.trim().toLowerCase();
   const sameCity = city === eater.city;
 
+  const collect = (mode: "all" | "any") =>
+    allDishes.filter((d) => {
+      const r = byId.get(d.restaurantId)!;
+      if (!p.includeClosed && !r.isOpen) return false;
+      if (cuisine && !r.cuisine.toLowerCase().includes(cuisine) && !singular(r.cuisine.toLowerCase()).includes(singular(cuisine))) return false;
+      if (p.minRating !== undefined && r.rating < p.minRating) return false;
+      if (p.vegOnly && d.vegType !== "veg") return false;
+      if (p.maxPrice !== undefined && d.price > p.maxPrice) return false;
+      if (p.minSpice !== undefined && d.spiceLevel < p.minSpice) return false;
+      if (p.maxSpice !== undefined && d.spiceLevel > p.maxSpice) return false;
+      if (p.maxEtaMinutes !== undefined) {
+        if (!sameCity) return false;
+        if (etaMinutes(d.prepMinutes, haversineKm(eater.lat, eater.lng, r.lat, r.lng)) > p.maxEtaMinutes) return false;
+      }
+      if (qTokens.length) {
+        // Restaurant names in the dataset are arbitrary ("Biryani Express 31" sells desserts), so dish queries match the
+        // DISH name + cuisine. A restaurant is matched by name only when the query clearly names it (>=2 tokens, all in the name).
+        const dishHay = tokens(`${d.name} ${r.cuisine}`).join(" ");
+        const nameHay = tokens(r.name);
+        const dishMatch = mode === "all" ? qTokens.every((t) => dishHay.includes(t)) : qTokens.some((t) => dishHay.includes(t));
+        const nameMatch = mode === "all" && qTokens.length >= 2 && qTokens.every((t) => nameHay.includes(t));
+        if (!dishMatch && !nameMatch) return false;
+      }
+      return true;
+    });
+
   // Pass A: everything except the user's profile
-  const candidates = allDishes.filter((d) => {
-    const r = byId.get(d.restaurantId)!;
-    if (!p.includeClosed && !r.isOpen) return false;
-    if (cuisine && !r.cuisine.toLowerCase().includes(cuisine) && !singular(r.cuisine.toLowerCase()).includes(singular(cuisine))) return false;
-    if (p.minRating !== undefined && r.rating < p.minRating) return false;
-    if (p.vegOnly && d.vegType !== "veg") return false;
-    if (p.maxPrice !== undefined && d.price > p.maxPrice) return false;
-    if (p.minSpice !== undefined && d.spiceLevel < p.minSpice) return false;
-    if (p.maxSpice !== undefined && d.spiceLevel > p.maxSpice) return false;
-    if (p.maxEtaMinutes !== undefined) {
-      if (!sameCity) return false;
-      if (etaMinutes(d.prepMinutes, haversineKm(eater.lat, eater.lng, r.lat, r.lng)) > p.maxEtaMinutes) return false;
-    }
-    if (qTokens.length) {
-      const hay = tokens(`${d.name} ${r.name} ${r.cuisine}`).join(" ");
-      if (!qTokens.every((t) => hay.includes(t))) return false;
-    }
-    return true;
-  });
+  const candidates = collect("all");
 
   // Pass B: the user's diet + allergens
   const safe: Dish[] = [];
@@ -147,12 +160,40 @@ export async function searchRestaurants(eater: Eater, p: SearchParams = {}) {
   const total = results.length;
   results = results.slice(0, Math.min(p.limit ?? 8, 25));
 
+  // Nothing safe matched (the dataset is uneven across cities): offer the closest SAFE alternatives so the agent can suggest something real.
+  let closest: ReturnType<typeof closestView>[] = [];
+  if (safe.length === 0 && qTokens.length > 0) {
+    closest = collect("any")
+      .filter((d) => dishViolations(eater, d).length === 0)
+      .sort((a, b) => b.rating - a.rating || a.price - b.price)
+      .slice(0, 5)
+      .map((d) => closestView(eater, d, byId.get(d.restaurantId)!));
+  }
+  // The user may name a restaurant that doesn't exist ("Spice House 7"): suggest same-city restaurants sharing a name token (numbers count most).
+  let similar: { restaurant_id: string; name: string; cuisine: string; is_open: boolean }[] = [];
+  if (total === 0 && qTokens.length > 0) {
+    similar = rs
+      .map((r) => {
+        const nt = tokens(r.name);
+        const score = qTokens.reduce((n, t) => n + (nt.includes(t) ? (/^\d+$/.test(t) ? 3 : 1) : 0), 0);
+        return { r, score };
+      })
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map(({ r }) => ({ restaurant_id: r.id, name: r.name, cuisine: r.cuisine, is_open: r.isOpen }));
+  }
+  const availableCuisines = [...new Set(rs.filter((r) => r.isOpen).map((r) => r.cuisine))].sort();
+
   return {
     city,
     count: total,
     restaurants: results,
     excluded_for_your_profile: { total: candidates.length - safe.length, by_reason: excludedReasons, examples: excluded },
-    note: "Dishes breaking your diet or allergens are already filtered out. Pick dishes by dish_id (names repeat across sizes with different prices).",
+    available_cuisines: availableCuisines,
+    closest_matches: closest,
+    similar_restaurants: similar,
+    note: "Dishes breaking your diet or allergens are already filtered out. Pick dishes by dish_id (names repeat across sizes with different prices). If count is 0, tell the user honestly, then offer closest_matches or available_cuisines.",
   };
 }
 

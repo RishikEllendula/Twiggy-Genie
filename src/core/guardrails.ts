@@ -26,7 +26,9 @@ export type ViolationCode =
   | "CART_CHANGED"
   | "HIGH_VALUE_NOT_CONFIRMED"
   | "ORDER_NOT_FOUND"
-  | "NOT_CANCELLABLE";
+  | "NOT_CANCELLABLE"
+  | "RESTAURANT_NOT_FOUND"
+  | "INTERNAL_ERROR";
 
 export interface Violation {
   code: ViolationCode;

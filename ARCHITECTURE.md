@@ -38,7 +38,7 @@ src/
 │  │  ├─ chat/             ⬜ streaming Genie agent endpoint [P4]
 │  │  ├─ track/[id]/       ⬜ SSE live order tracking [P4]
 │  │  └─ group/            ⬜ group-order shared link (bonus) [P5]
-│  └─ mcp/route.ts         ⬜ MCP server, Streamable HTTP [P3]
+│  └─ mcp/route.ts         ✅ MCP server, Streamable HTTP, stateless, bearer-only auth
 ├─ components/             ⬜ React UI: chat, tool-call trace, cart panel, tracking [P4]
 ├─ core/                   ── DOMAIN LOGIC (no HTTP, no framework: easy to unit test)
 │  ├─ auth.ts              ✅ tokens (SHA-256 stored), sessions, bearer/cookie auth
@@ -50,9 +50,11 @@ src/
 │  ├─ catalog.ts           ✅ profile-safe search + menus
 │  ├─ cart.ts              ✅ add/set/remove/clear, cart hash, re-validation
 │  └─ orders.ts            ✅ preview (confirmation id) → place (single-use) → track → cancel
-├─ mcp/                    ⬜ MCP tool definitions (zod schemas → core calls) [P3]
-│  └─ tools/                 search_restaurants, get_menu, add_to_cart, view_cart,
-│                            preview_order, place_order, track_order, cancel_order
+├─ mcp/                    ✅ MCP layer: thin wrappers over core
+│  ├─ server.ts              12 tools: the 8 required (search_restaurants, get_menu, add_to_cart,
+│  │                         view_cart, preview_order, place_order, track_order, cancel_order)
+│  │                         + remove_from_cart, clear_cart, get_profile, list_orders
+│  └─ schemas.ts             zod OUTPUT schemas, validated by the SDK on every call
 ├─ agent/                  ⬜ Genie: system prompt, Gemini→Groq failover, MCP client wiring [P4]
 ├─ db/
 │  ├─ schema.ts            ✅ 9 tables (users, sessions, restaurants, dishes, carts,
@@ -60,7 +62,8 @@ src/
 │  ├─ client.ts            ✅ lazy Neon connection
 │  └─ seed.ts              ✅ idempotent seed + injection sanitising
 └─ lib/http.ts             ✅ response + validation helpers
-scripts/smoke.ts           ✅ 69 end-to-end checks against a running server (oracle = raw dataset)
+scripts/smoke.ts           ✅ 73 end-to-end checks against a running server (oracle = raw dataset)
+scripts/mcp-smoke.ts       ✅ 40 checks through /mcp with the official MCP client (validates outputSchemas)
 scripts/race.ts            ✅ 6 parallel place_order calls, one confirmation → exactly 1 order
 evals/                     ⬜ run.ts: ≥25 intents end-to-end → metrics → README [P5]
 tests/                     ✅ vitest (44): sanitizer, profile, guardrails, ETA, lifecycle, cart hash
@@ -113,3 +116,23 @@ Six restaurant descriptions in the dataset contain injected instructions (change
 
 **Why it lives in code, not in the prompt:** a prompt is a request; a database constraint is a guarantee. A
 jailbroken or confused model can only *ask* place_order to run, and without a valid id the server says no.
+
+## MCP server (✅ M3)
+- **Transport:** Streamable HTTP at `/mcp`, **stateless**: each request builds a fresh `McpServer` bound to the caller,
+  so nothing lives in memory between calls (required on serverless). JSON responses, CORS enabled.
+- **Auth:** `Authorization: Bearer <token>` only. Cookies are deliberately NOT accepted on `/mcp` (no CSRF-style abuse).
+  Missing/invalid token → `401` + `WWW-Authenticate`. The token maps to exactly one user; every tool acts as that user.
+- **Typed in and out:** every tool has an `inputSchema` and an `outputSchema` (zod); the SDK validates structured output.
+- **Errors:** a refused action returns `isError: true` with `{ok:false, error:{code,message}}` as JSON text.
+  `structuredContent` is intentionally omitted on errors: MCP clients validate it against the *success* schema, so an
+  error-shaped object there makes the client throw (found by `scripts/mcp-smoke.ts`; see "Lessons").
+- **Untrusted text:** search/menu results carry a `data_notice`; restaurant text was already sanitised at seed time.
+- **Honest empty results:** the dataset is uneven (e.g. no Chinese in Hyderabad, no biryani in Bengaluru/Delhi/Pune).
+  Zero-result searches return `available_cuisines`, safe `closest_matches` and `similar_restaurants`
+  (e.g. "Spice House 7" does not exist; `Dosa Junction 7` is suggested) so the agent can say so and offer a real alternative.
+
+## Lessons from testing (for the walkthrough)
+1. Restaurant names are random ("Biryani Express 31" sells desserts). Matching queries against them returned desserts
+   for "biryani", so dish queries match dish name + cuisine only; a restaurant matches by name only if the query clearly names it.
+2. MCP clients validate `structuredContent` even when `isError` is true (see above).
+3. A budget-cap test I wrote failed because the server correctly refused a ₹686 cart under `max_total=300`: the guard worked, my test was wrong.

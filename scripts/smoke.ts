@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
-type R = { id: string; city: string; is_open: boolean; description: string };
+type R = { id: string; name: string; city: string; is_open: boolean; description: string };
 type D = { id: string; restaurant_id: string; name: string; veg_type: string; jain_friendly: boolean; spice_level: number; allergens: string[]; price: number; prep_minutes: number };
 const restaurants: R[] = JSON.parse(readFileSync("data/restaurants.json", "utf8"));
 const dishes: D[] = JSON.parse(readFileSync("data/dishes.json", "utf8"));
@@ -67,6 +67,21 @@ async function main() {
   check("prawn search for shellfish-allergic user returns no shellfish dish", prawnHits.every((h: any) => !h.allergens.includes("shellfish")), prawnHits);
   check("…and reports what was excluded", s2.body.excluded_for_your_profile.total > 0, s2.body.excluded_for_your_profile);
 
+  const tHyd = await token({ diet: "nonveg", allergens: [], city: "Hyderabad" });
+  const bq = await call("GET", "/api/restaurants?q=biryani&limit=25", tHyd);
+  const bqDishes = (bq.body.restaurants ?? []).flatMap((x: any) => x.matching_dishes);
+  check("q=biryani returns only biryani dishes (not restaurants merely NAMED Biryani)", bqDishes.length > 0 && bqDishes.every((h: any) => /biryani/i.test(h.name)), bqDishes.filter((h: any) => !/biryani/i.test(h.name)).slice(0, 2));
+  const none = await call("GET", "/api/restaurants?q=biryani", tVeg);
+  check("Bengaluru has no biryani: honest zero results + closest alternatives + cuisines", none.body.count === 0 && none.body.available_cuisines.length > 0, none.body);
+  const nc = await call("GET", "/api/restaurants?q=paneer%20biryani", tVeg);
+  check("zero-result search offers safe closest_matches (veg, no peanut)", nc.body.closest_matches.length > 0 && nc.body.closest_matches.every((m: any) => m.veg_type === "veg" && !m.allergens.includes("peanut")), nc.body.closest_matches);
+  const sh = await call("GET", "/api/restaurants?q=Spice%20House%207", tVeg);
+  check('unknown restaurant "Spice House 7" → 0 results + suggests R007 "Dosa Junction 7"', sh.body.count === 0 && sh.body.similar_restaurants.some((x: any) => x.restaurant_id === "R007"), sh.body.similar_restaurants);
+  const named = restaurants.find((x) => x.city === "Bengaluru" && x.is_open && /Spice House/.test((x as any).name));
+  if (named) {
+    const nq = await call("GET", `/api/restaurants?q=${encodeURIComponent((named as any).name)}`, tVeg);
+    check(`q="${(named as any).name}" finds that restaurant`, nq.body.restaurants.some((x: any) => x.restaurant_id === named.id), nq.body.restaurants.map((x: any) => x.name));
+  }
   const s3 = await call("GET", "/api/restaurants?min_rating=abc", tVeg);
   check("bad number → 400", s3.status === 400);
   const s4 = await call("GET", "/api/restaurants?sort=sideways", tVeg);

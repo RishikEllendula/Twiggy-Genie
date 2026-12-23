@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "db:push": "drizzle-kit push",
     "seed": "tsx --env-file=.env src/db/seed.ts",
-    "smoke": "tsx scripts/smoke.ts"
+    "smoke": "tsx scripts/smoke.ts",
+    "mcp:smoke": "tsx scripts/mcp-smoke.ts"
   },
   "repository": {
     "type": "git",
@@ -23,6 +24,7 @@
   "homepage": "https://github.com/RishikEllendula/Twiggy-Genie#readme",
   "private": true,
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@neondatabase/serverless": "^1.2.2",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
