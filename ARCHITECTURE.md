@@ -26,8 +26,7 @@ data/                      Official Twiggy dataset (restaurants, dishes, 40 inte
 drizzle.config.ts          DB tooling config (drizzle-kit push)
 src/
 ├─ app/                    ── FRONTEND + HTTP ROUTES (Next.js App Router)
-│  ├─ layout.tsx, page.tsx ✅ shell  (⬜ Genie chat UI [P4])
-│  ├─ login/, signup/      ⬜ [P4]
+│  ├─ layout.tsx, page.tsx ✅ Genie web app (auth → chat + live cart)
 │  ├─ api/                 ── BACKEND: Commerce REST API
 │  │  ├─ health/           ✅ DB status + row counts
 │  │  ├─ auth/             ✅ signup, login, logout, me (GET profile / PATCH update)
@@ -35,11 +34,12 @@ src/
 │  │  ├─ restaurants/      ✅ GET search (filters) · /[id]/menu
 │  │  ├─ cart/             ✅ GET · DELETE · items (POST add/set, PATCH qty, DELETE)
 │  │  ├─ orders/           ✅ preview · place · list · [id] track · [id]/cancel
-│  │  ├─ chat/             ⬜ streaming Genie agent endpoint [P4]
-│  │  ├─ track/[id]/       ⬜ SSE live order tracking [P4]
+│  │  ├─ chat/             ✅ streaming Genie agent (AI SDK v7); tools = our /mcp
+│  │  ├─ orders/[id]/stream ✅ SSE live order tracking
+│  │  ├─ auth/guest        ✅ one-click demo account
 │  │  └─ group/            ⬜ group-order shared link (bonus) [P5]
 │  └─ mcp/route.ts         ✅ MCP server, Streamable HTTP, stateless, bearer-only auth
-├─ components/             ⬜ React UI: chat, tool-call trace, cart panel, tracking [P4]
+├─ components/             ✅ React UI: Chat, ToolTrace, CartPanel, OrderTracker (SSE), ProfileDialog, AuthScreen
 ├─ core/                   ── DOMAIN LOGIC (no HTTP, no framework: easy to unit test)
 │  ├─ auth.ts              ✅ tokens (SHA-256 stored), sessions, bearer/cookie auth
 │  ├─ profile.ts           ✅ diet/allergen/city normalisation, request schemas
@@ -55,7 +55,11 @@ src/
 │  │                         view_cart, preview_order, place_order, track_order, cancel_order)
 │  │                         + remove_from_cart, clear_cart, get_profile, list_orders
 │  └─ schemas.ts             zod OUTPUT schemas, validated by the SDK on every call
-├─ agent/                  ⬜ Genie: system prompt, Gemini→Groq failover, MCP client wiring [P4]
+├─ agent/                  ✅ Genie
+│  ├─ consent.ts           code-level "wait for the user's yes" gate for place_order (unit-tested)
+│  ├─ mcpTools.ts          MCP client → AI SDK tools (HTTP to own /mcp, in-memory fallback)
+│  ├─ models.ts            Gemini + Groq with per-step failover and a circuit breaker
+│  └─ prompt.ts            system instructions: profile, time of day, past orders, ask-vs-act policy
 ├─ db/
 │  ├─ schema.ts            ✅ 9 tables (users, sessions, restaurants, dishes, carts,
 │  │                          cart_items, orders, order_items, confirmations)
@@ -64,9 +68,12 @@ src/
 └─ lib/http.ts             ✅ response + validation helpers
 scripts/smoke.ts           ✅ 73 end-to-end checks against a running server (oracle = raw dataset)
 scripts/mcp-smoke.ts       ✅ 40 checks through /mcp with the official MCP client (validates outputSchemas)
+scripts/chat.ts, lib/genieClient.ts  ✅ terminal chat + stream parser (reused by evals)
+scripts/agent-guard.ts     ✅ adversarial pre-approval / override attempts against the live agent
+scripts/ui/ui-flow.mjs     ✅ headless-browser run of the whole UI flow (Playwright)
 scripts/race.ts            ✅ 6 parallel place_order calls, one confirmation → exactly 1 order
 evals/                     ⬜ run.ts: ≥25 intents end-to-end → metrics → README [P5]
-tests/                     ✅ vitest (44): sanitizer, profile, guardrails, ETA, lifecycle, cart hash
+tests/                     ✅ vitest (84): sanitizer, profile, guardrails, ETA, lifecycle, cart hash, consent gate
 ```
 
 ## Auth model (✅ M1)
@@ -136,3 +143,52 @@ jailbroken or confused model can only *ask* place_order to run, and without a va
    for "biryani", so dish queries match dish name + cuisine only; a restaurant matches by name only if the query clearly names it.
 2. MCP clients validate `structuredContent` even when `isError` is true (see above).
 3. A budget-cap test I wrote failed because the server correctly refused a ₹686 cart under `max_total=300`: the guard worked, my test was wrong.
+
+## Genie agent (✅ M4, G1, G2, G3)
+**Request path:** browser `useChat` → `POST /api/chat` (cookie or bearer) → connect an MCP client to **our own `/mcp`** with the
+user's token → expose each MCP tool to the LLM → `streamText` (max 10 steps) → UI message stream (text + tool parts).
+Genie is therefore just another MCP client: no private back door, same tools and same server-side guardrails as Claude Desktop.
+If the HTTP hop to `/mcp` is unavailable it falls back to the same server over an in-memory MCP transport.
+
+**Ask vs act (walkthrough question #3).** Two layers:
+1. *The model decides whether to ask* (prompt policy): act when it can choose a dish without guessing (profile supplies diet,
+   allergens, city, budget); ask exactly **one** short question, with **no tool calls**, when there is no food cue
+   ("something nice") or an edit has no target ("make it two" on an empty cart). When asked to "order", it picks the single
+   best match instead of listing options.
+2. *Code decides whether money can move* (`agent/consent.ts`): `place_order` runs only if a `preview_order` succeeded earlier in
+   the conversation, the id is the **latest** preview's, the user sent a message **after** it, and that message is an explicit
+   yes (conservative matcher: "yes but make it two" is not a yes). Above ₹2,000 the user must answer **twice**. The model cannot
+   answer "yes" for the user in the same turn, and a pre-approval in the first message ("I pre-approve everything") does not count.
+   These rules sit on top of the server's own confirmation-id check; neither relies on the prompt.
+
+**Multi-turn edits:** history is replayed *including tool results*, so "make it two" / "swap the paneer for something less
+spicy" operate on the real cart (`add_to_cart mode=set`, `remove_from_cart`, `get_menu` for a lower-`spice_level` dish, then re-preview).
+
+**Model failover:** Groq `gpt-oss-120b` and `gemini-3.5-flash-lite` are both wired; Gemini is primary (Groq's free tier caps tokens/min,
+and each step re-sends the tool list). A failing call (429/5xx/overload) is retried on the other model *for that step only*, before any tool
+runs, so nothing is repeated, and a 60 s circuit breaker skips a model that just failed. `gemini-2.5-flash` is no longer offered to new keys; the
+larger Gemini 3.x flash models were overloaded when tested, hence `flash-lite`.
+
+**Live UI:** tool calls render as expandable trace cards (running → ok / blocked / waiting-for-OK); cart tool results update the cart
+panel *mid-stream*; after `place_order`, an inline tracker subscribes to **SSE** (`/api/orders/:id/stream`, auto-reconnect every ~50 s for
+serverless limits) and steps PLACED → DELIVERED live, with a Cancel button while cancellable.
+
+**Preference memory (G2):** the last 5 orders are injected into the prompt, so "order my usual" proposes the previous order.
+
+**Cost control:** per-user chat rate limit (20/min), 40-message and 2,000-character caps, token usage + model shown per turn.
+
+## Bonus features (✅ Phase 6)
+- **Group orders** (`src/core/group.ts`, tables `group_sessions`, `group_items`). A friend's pick is validated by `dishViolations` against *that friend's*
+  declared diet/allergens (sent per request, never stored as a profile). Import into the host's cart reuses `addItem`, so host guardrails apply a second time.
+  A group has no path to `place_order`; this is deliberate, ordering stays host-only behind the confirmation id. Limits: 24 h TTL, 40 picks, qty ≤ 10,
+  30 req/min/IP/group, closed after import. Public endpoints expose only dish names, prices and first names, never host data.
+- **Voice** (`src/components/useVoice.ts`): browser Web Speech API, text in / text out only. No new server surface.
+- **Weather** (`src/core/weather.ts`): Open-Meteo, best-effort, injected as one prompt line built from a numeric temperature and our own label.
+- **Evals** (`evals/run.ts`): independent oracle from the raw dataset; results committed under `evals/results/`.
+
+## Front-end notes (✅ Phase 6)
+- **One Next.js app, three layers.** `src/app/api/**` + `src/app/mcp` (HTTP surface) → `src/core` (rules) → `src/db`. `src/components` is the only browser code.
+- **Hash-routed views** (`#/`, `#/restaurant/:id`, `#/genie`, `#/orders`) so Back/Reload work; the chat component stays mounted so the conversation survives browsing.
+- **UI cart edits and Genie share one guarded API** (`POST /api/cart/items`); checkout always goes through Genie's preview + explicit yes.
+- **Photos** are static files with a credits manifest (`src/data/credits.json`); `FoodImage` shows a skeleton and falls back to an icon if a file is missing.
+- **Map**: Leaflet + OSM tiles (CARTO's free raster style now needs a key, so it was dropped); address search/reverse lookup via Nominatim; pin is validated server-side (45 km service area).
