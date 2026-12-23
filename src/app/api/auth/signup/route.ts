@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { createSession, publicUser, sessionCookie } from "@/core/auth";
-import { resolveLocation, signupInput } from "@/core/profile";
+import { resolveLocation, serviceAreaProblem, signupInput } from "@/core/profile";
 import { fail, ok, readJson, zodMessage } from "@/lib/http";
 
 export async function POST(req: Request) {
@@ -14,6 +14,7 @@ export async function POST(req: Request) {
   const existing = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, p.email)).limit(1);
   if (existing.length) return fail(409, "An account with this email already exists");
 
+  if (p.lat !== undefined && p.lng !== undefined) { const bad = serviceAreaProblem(p.city, p.lat, p.lng); if (bad) return fail(422, bad, { code: "OUT_OF_AREA" }); }
   const loc = resolveLocation(p);
   const [user] = await db
     .insert(schema.users)

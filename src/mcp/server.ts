@@ -70,7 +70,7 @@ export function createTwiggyServer(user: User): McpServer {
         "'veg only' → veg true. Pick dishes by dish_id (names repeat across sizes with different prices). " +
         "If nothing matches, read excluded_for_your_profile to explain why (e.g. contains an allergen) and suggest an alternative.",
       inputSchema: {
-        query: z.string().max(100).optional().describe("Dish, restaurant or cuisine words, e.g. 'paneer biryani'"),
+        query: z.string().max(100).optional().describe("Dish or restaurant words only, e.g. 'paneer biryani'. Do NOT put diet/allergy words (jain, veg, gluten free) here: the profile already enforces them."),
         cuisine: z.string().max(50).optional().describe("e.g. 'Biryani', 'Chinese', 'South Indian', 'Desserts'"),
         veg: z.boolean().optional().describe("true = vegetarian dishes only (extra restriction on top of the user's diet)"),
         veg_only: z.boolean().optional().describe("alias of veg"),

@@ -142,6 +142,31 @@ export const confirmations = pgTable("confirmations", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/* ---------- group orders (bonus): friends pick dishes via a shared link; the host imports them ---------- */
+
+export const groupSessions = pgTable("group_sessions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  code: text("code").notNull().unique(),
+  hostUserId: uuid("host_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  restaurantId: text("restaurant_id").notNull().references(() => restaurants.id),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  importedAt: timestamp("imported_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const groupItems = pgTable(
+  "group_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    groupId: uuid("group_id").notNull().references(() => groupSessions.id, { onDelete: "cascade" }),
+    memberName: text("member_name").notNull(),
+    dishId: text("dish_id").notNull().references(() => dishes.id),
+    quantity: integer("quantity").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("group_items_group_idx").on(t.groupId)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Restaurant = typeof restaurants.$inferSelect;
 export type Dish = typeof dishes.$inferSelect;

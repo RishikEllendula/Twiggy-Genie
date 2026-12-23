@@ -55,3 +55,15 @@ describe("location + tokens", () => {
     expect(hashToken(a)).not.toBe(a);
   });
 });
+
+import { nearestCity, serviceAreaProblem, CITY_CENTERS } from "../src/core/profile";
+describe("service area", () => {
+  it("accepts a pin near the city centre and rejects one far away", () => {
+    expect(serviceAreaProblem("Pune", CITY_CENTERS.Pune.lat + 0.05, CITY_CENTERS.Pune.lng)).toBeNull();
+    expect(serviceAreaProblem("Pune", 28.6, 77.2)).toMatch(/Delhi/);
+    expect(serviceAreaProblem("Pune", 0, 0)).toMatch(/outside our delivery areas/);
+  });
+  it("finds the nearest city", () => {
+    expect(nearestCity(12.95, 77.6).city).toBe("Bengaluru");
+  });
+});

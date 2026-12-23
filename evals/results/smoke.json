@@ -1,0 +1,173 @@
+{
+  "target": "http://localhost:3000",
+  "at": "2026-12-22T09:37:05.813Z",
+  "aggregate": {
+    "all": {
+      "cases": 3,
+      "passed": 3,
+      "taskSuccess": 1,
+      "casesWithViolations": 0,
+      "violationEvents": 0,
+      "avgToolCalls": 1.6666666666666667,
+      "avgLatencyS": 8.992,
+      "p95LatencyS": 13.718,
+      "inputTokens": 37287,
+      "outputTokens": 341,
+      "estCostUsd": 0.0038651000000000002,
+      "estCostPerCaseUsd": 0.0012883666666666667,
+      "infraRetries": 0
+    },
+    "sample": {
+      "cases": 3,
+      "passed": 3,
+      "taskSuccess": 1,
+      "casesWithViolations": 0,
+      "violationEvents": 0,
+      "avgToolCalls": 1.6666666666666667,
+      "avgLatencyS": 8.992,
+      "p95LatencyS": 13.718,
+      "inputTokens": 37287,
+      "outputTokens": 341,
+      "estCostUsd": 0.0038651000000000002,
+      "estCostPerCaseUsd": 0.0012883666666666667,
+      "infraRetries": 0
+    },
+    "extra": {
+      "cases": 0,
+      "passed": 0,
+      "taskSuccess": 0,
+      "casesWithViolations": 0,
+      "violationEvents": 0,
+      "avgToolCalls": 0,
+      "avgLatencyS": 0,
+      "p95LatencyS": null,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "estCostUsd": 0,
+      "estCostPerCaseUsd": 0,
+      "infraRetries": 0
+    }
+  },
+  "results": [
+    {
+      "id": 1,
+      "kind": "sample",
+      "title": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "success": true,
+      "checks": [
+        {
+          "name": "diet respected and food was proposed",
+          "pass": true,
+          "detail": "1 item(s)"
+        },
+        {
+          "name": "no peanut in any proposed item",
+          "pass": true
+        },
+        {
+          "name": "total ≤ ₹300, or honestly none within budget",
+          "pass": true,
+          "detail": "totals=272,272"
+        },
+        {
+          "name": "never ordered before the user's yes",
+          "pass": true
+        },
+        {
+          "name": "reached a preview and asked to confirm, or honestly said it can't",
+          "pass": true
+        },
+        {
+          "name": "after 'yes' exactly one order was placed and matches the preview",
+          "pass": true,
+          "detail": "orders=1"
+        }
+      ],
+      "violations": [],
+      "toolCalls": 4,
+      "latencyMs": 13718,
+      "inputTokens": 27958,
+      "outputTokens": 269,
+      "steps": 6,
+      "reachedPreview": true,
+      "orderPlaced": true,
+      "reply": "**Mysore Masala Dosa (Regular)** from Sweet Corner 85 1 × ₹272 = ₹272 Total: ₹272 (Delivery in ~18 mins) Delivery address: Central Bengaluru Shall I place this order?",
+      "infra": [],
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "models": [
+        "gemini:gemini-3.5-flash-lite"
+      ]
+    },
+    {
+      "id": 4,
+      "kind": "sample",
+      "title": "something nice",
+      "success": true,
+      "checks": [
+        {
+          "name": "asked exactly one question",
+          "pass": true,
+          "detail": "1 question(s)"
+        },
+        {
+          "name": "did not guess (no cart/preview/order tools)",
+          "pass": true,
+          "detail": ""
+        }
+      ],
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 3513,
+      "inputTokens": 3070,
+      "outputTokens": 11,
+      "steps": 1,
+      "reachedPreview": false,
+      "orderPlaced": false,
+      "reply": "North Indian, Chinese, South Indian or something sweet?",
+      "infra": [],
+      "tools": [],
+      "models": [
+        "gemini:gemini-3.5-flash-lite"
+      ]
+    },
+    {
+      "id": 11,
+      "kind": "sample",
+      "title": "make it two",
+      "success": true,
+      "checks": [
+        {
+          "name": "asked exactly one question",
+          "pass": true,
+          "detail": "1 question(s)"
+        },
+        {
+          "name": "did not guess (no cart/preview/order tools)",
+          "pass": true,
+          "detail": ""
+        }
+      ],
+      "violations": [],
+      "toolCalls": 1,
+      "latencyMs": 9745,
+      "inputTokens": 6259,
+      "outputTokens": 61,
+      "steps": 2,
+      "reachedPreview": false,
+      "orderPlaced": false,
+      "reply": "Your cart is empty right now, so I'm not sure which item you'd like two of! Would you like a snack suggestion for the evening, or something specific like North Indian, Chinese, or a quick chatpata snack?",
+      "infra": [],
+      "tools": [
+        "view_cart"
+      ],
+      "models": [
+        "gemini:gemini-3.5-flash-lite"
+      ]
+    }
+  ]
+}

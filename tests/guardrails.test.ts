@@ -99,3 +99,17 @@ describe("validateCartLines", () => {
     expect(validateCartLines(eater(), rest(), [{ dish: dish(), quantity: 2 }])).toEqual([]);
   });
 });
+
+import { queryTokens } from "@/core/catalog";
+describe("search query hygiene", () => {
+  it("drops diet/allergy/filler words that never occur in dish names", () => {
+    expect(queryTokens("jain food, gluten free")).toEqual([]);
+    expect(queryTokens("vegetarian dinner without dairy")).toEqual(["dinner", "without"]);
+    expect(queryTokens("please order me a chinese food")).toEqual(["me", "chinese"]);
+  });
+  it("keeps real dish words, including veg / egg / paneer", () => {
+    expect(queryTokens("veg manchurian")).toEqual(["veg", "manchurian"]);
+    expect(queryTokens("egg fried rice")).toEqual(["egg", "fried", "rice"]);
+    expect(queryTokens("paneer biryanis")).toEqual(["paneer", "biryani"]);
+  });
+});

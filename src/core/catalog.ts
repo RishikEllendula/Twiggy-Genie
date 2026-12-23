@@ -28,6 +28,19 @@ const singular = (w: string) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1
 const tokens = (s: string) =>
   s.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 1 || /\d/.test(t)).map(singular);
 
+/**
+ * Words that describe the EATER, not the dish. The profile already enforces diet and allergies, and none of these words occur in any
+ * dish name or cuisine in the dataset, so leaving them in a query only produces false "nothing found" results
+ * (e.g. query "jain food, gluten free" matched nothing although 80+ safe dishes exist). "veg", "egg" and "food"-style cuisines stay meaningful.
+ */
+const QUERY_STOP = new Set([
+  "jain", "gluten", "free", "vegan", "dairy", "lactose", "allergy", "allergic", "allergen", "friendly", "vegetarian", "nonveg",
+  "eggless", "pure", "dish", "meal", "something", "order", "please", "food", "foods", "restaurant", "restaurants", "cuisine", "item", "items",
+]);
+export function queryTokens(q: string): string[] {
+  return tokens(q).filter((t) => !QUERY_STOP.has(t));
+}
+
 export function dishView(eater: Eater, d: Dish, r: Restaurant) {
   const km = haversineKm(eater.lat, eater.lng, r.lat, r.lng);
   const viol = dishViolations(eater, d);
@@ -85,7 +98,7 @@ export async function searchRestaurants(eater: Eater, p: SearchParams = {}) {
     ? await db.select().from(schema.dishes).where(inArray(schema.dishes.restaurantId, rs.map((r) => r.id)))
     : [];
 
-  const qTokens = p.query ? tokens(p.query) : [];
+  const qTokens = p.query ? queryTokens(p.query) : [];
   const cuisine = p.cuisine?.trim().toLowerCase();
   const sameCity = city === eater.city;
 
@@ -227,3 +240,42 @@ export async function getRestaurant(id: string) {
   return r ?? null;
 }
 
+
+/**
+ * Home-page listing (Swiggy-style): every restaurant in the user's city with what THIS user can actually eat there,
+ * plus a "specials" shelf of the best-rated safe dishes. Profile-safe like everything else: unsafe dishes never count or show.
+ */
+export async function browseCity(eater: Eater) {
+  const db = getDb();
+  const rs = await db.select().from(schema.restaurants).where(eq(schema.restaurants.city, eater.city));
+  const ds = rs.length ? await db.select().from(schema.dishes).where(inArray(schema.dishes.restaurantId, rs.map((r) => r.id))) : [];
+  const byR = new Map<string, Dish[]>();
+  for (const d of ds) {
+    if (dishViolations(eater, d).length) continue;
+    (byR.get(d.restaurantId) ?? byR.set(d.restaurantId, []).get(d.restaurantId)!).push(d);
+  }
+  const restaurants = rs
+    .map((r) => {
+      const safe = byR.get(r.id) ?? [];
+      const km = haversineKm(eater.lat, eater.lng, r.lat, r.lng);
+      const fastest = safe.length ? Math.min(...safe.map((d) => d.prepMinutes)) : 0;
+      return {
+        ...restaurantView(eater, r),
+        safe_dish_count: safe.length,
+        starting_price: safe.length ? Math.min(...safe.map((d) => d.price)) : null,
+        eta_minutes: safe.length ? etaMinutes(fastest, km) : null,
+        has_veg: safe.some((d) => d.vegType === "veg"),
+      };
+    })
+    .sort((a, b) => Number(b.is_open) - Number(a.is_open) || b.rating - a.rating);
+  const rById = new Map(rs.map((r) => [r.id, r]));
+  const specials = ds
+    .filter((d) => rById.get(d.restaurantId)!.isOpen && !dishViolations(eater, d).length)
+    .sort((a, b) => b.rating - a.rating || a.price - b.price)
+    .slice(0, 40)
+    .filter((d, i, arr) => arr.findIndex((x) => x.restaurantId === d.restaurantId) === i) // one per restaurant
+    .slice(0, 10)
+    .map((d) => ({ ...dishView(eater, d, rById.get(d.restaurantId)!), restaurant_name: rById.get(d.restaurantId)!.name, cuisine: rById.get(d.restaurantId)!.cuisine }));
+  const cuisines = [...new Set(rs.map((r) => r.cuisine))].sort();
+  return { city: eater.city, restaurants, specials, cuisines };
+}

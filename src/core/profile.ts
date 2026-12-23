@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { haversineKm } from "./eta";
 
 export const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"] as const;
 export type City = (typeof CITIES)[number];
@@ -125,3 +126,25 @@ export const evalProfileInput = z.object({
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
 });
+
+/** A delivery pin must be inside the city's service area (all dataset restaurants are within this of their city centre). */
+export const SERVICE_RADIUS_KM = 45;
+
+export function nearestCity(lat: number, lng: number): { city: City; km: number } {
+  let best = { city: CITIES[0] as City, km: Infinity };
+  for (const c of CITIES) {
+    const km = haversineKm(lat, lng, CITY_CENTERS[c].lat, CITY_CENTERS[c].lng);
+    if (km < best.km) best = { city: c, km };
+  }
+  return best;
+}
+
+/** Returns an explanation if (lat,lng) is outside the service area of `city`, else null. */
+export function serviceAreaProblem(city: City, lat: number, lng: number): string | null {
+  const km = haversineKm(lat, lng, CITY_CENTERS[city].lat, CITY_CENTERS[city].lng);
+  if (km <= SERVICE_RADIUS_KM) return null;
+  const near = nearestCity(lat, lng);
+  return near.km <= SERVICE_RADIUS_KM
+    ? `That pin is in ${near.city}, not ${city}. Switch your city to ${near.city} or move the pin.`
+    : `That location is outside our delivery areas (${CITIES.join(", ")}). Please pick a spot inside one of these cities.`;
+}

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { authenticate, publicUser } from "@/core/auth";
-import { profileUpdateInput, resolveLocation, normalizeCity } from "@/core/profile";
+import { profileUpdateInput, resolveLocation, normalizeCity, serviceAreaProblem } from "@/core/profile";
 import { fail, ok, readJson, zodMessage } from "@/lib/http";
 
 export async function GET(req: Request) {
@@ -26,6 +26,11 @@ export async function PATCH(req: Request) {
     lat: p.lat ?? (cityChanged ? undefined : user.lat),
     lng: p.lng ?? (cityChanged ? undefined : user.lng),
   });
+
+  if (p.lat !== undefined || p.lng !== undefined || cityChanged) {
+    const bad = serviceAreaProblem(city, loc.lat, loc.lng);
+    if (bad) return fail(422, bad, { code: "OUT_OF_AREA" });
+  }
 
   const [updated] = await getDb()
     .update(schema.users)

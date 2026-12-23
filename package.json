@@ -11,7 +11,14 @@
     "db:push": "drizzle-kit push",
     "seed": "tsx --env-file=.env src/db/seed.ts",
     "smoke": "tsx scripts/smoke.ts",
-    "mcp:smoke": "tsx scripts/mcp-smoke.ts"
+    "mcp:smoke": "tsx scripts/mcp-smoke.ts",
+    "chat": "tsx scripts/chat.ts",
+    "agent:guard": "tsx scripts/agent-guard.ts",
+    "ui:flow": "node scripts/ui/ui-flow.mjs",
+    "eval": "tsx evals/run.ts",
+    "group:smoke": "tsx scripts/group-smoke.ts",
+    "ui:group": "node scripts/ui/group-flow.mjs",
+    "ui:map": "node scripts/ui/map-flow.mjs"
   },
   "repository": {
     "type": "git",
@@ -24,13 +31,23 @@
   "homepage": "https://github.com/RishikEllendula/Twiggy-Genie#readme",
   "private": true,
   "dependencies": {
+    "@ai-sdk/google": "^4.0.148",
+    "@ai-sdk/groq": "^4.0.101",
+    "@ai-sdk/react": "^4.0.213",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@neondatabase/serverless": "^1.2.2",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/leaflet": "^1.9.23",
+    "ai": "^7.1.17",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^1.96.0",
     "next": "^16.5.3",
+    "postcss": "^8.5.35",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -39,6 +56,7 @@
     "@types/react-dom": "^19.3.0",
     "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",
+    "playwright": "^1.66.1",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"

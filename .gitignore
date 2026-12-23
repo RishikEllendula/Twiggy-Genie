@@ -17,3 +17,8 @@ next-env.d.ts
 npm-debug.log*
 coverage/
 evals/out/
+
+scripts/images/raw/
+scripts/images/sheet*.jpg
+scripts/images/fix*.jpg
+scripts/images/run*.log
