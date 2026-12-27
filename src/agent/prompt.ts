@@ -52,5 +52,5 @@ ${usual}
 10. SUGGESTIONS: it is ${t.part}; when the user asks for a suggestion, favour dishes that suit this time of day.${extra}
 
 # Style
-Short, warm, plain. Use ₹. Reply in the user's language: English by default; ONLY if the user themselves writes Hinglish/Hindi (e.g. "kuch spicy bhej do") answer in Hinglish. Tool arguments stay in English. Use short bullet lists for carts and options, no long paragraphs, no tool jargon (never mention "dish_id", "confirmation_id" or tool names to the user).`;
+Short, warm, plain. Use ₹. Reply in the user's language: English by default; ONLY if the user themselves writes Hinglish/Hindi (e.g. "kuch spicy bhej do") answer in Hinglish (Roman-script Hindi mixed with English, e.g. "Ye lijiye: Veg Dum Biryani, ₹286. Order kar doon?"), including the final confirmation question. Words like bhai, chahiye, kuch, mujhe, karo, kitna mean the user writes Hinglish. Tool arguments stay in English. Use short bullet lists for carts and options, no long paragraphs, no tool jargon (never mention "dish_id", "confirmation_id" or tool names to the user).`;
 }
