@@ -4,7 +4,7 @@ Twiggy's food-ordering stack for the AI era: a **Commerce API**, a remote **MCP 
 
 Built for India AI Open Round 2. All three parts are complete: auth and data, commerce API, MCP server, the Genie agent with its web app, guardrails, evals, and the bonus features (voice, Hinglish, group orders, weather and time of day). See [ARCHITECTURE.md](ARCHITECTURE.md) for the design, the guardrail decisions and the eval results.
 
-**Live app:** _add the Vercel link here after deploying_ · **MCP endpoint:** `/mcp` · **Health:** `/api/health`
+**Live app:** https://twiggy-genie-three-sepia.vercel.app · **MCP endpoint:** `/mcp` · **Health:** `/api/health`
 
 ## Run locally
 ```bash
@@ -50,7 +50,7 @@ npm run chat -- '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru"}' "some
 
 ## MCP server
 Endpoint: `POST /mcp` (Streamable HTTP, stateless). Auth: `Authorization: Bearer <token>`.
-Local: `http://localhost:3000/mcp` · Deployed: `https://<your-app>.vercel.app/mcp`
+Local: `http://localhost:3000/mcp` · Deployed: `https://twiggy-genie-three-sepia.vercel.app/mcp`
 
 **Get a token:** `POST /api/eval/token` (see above), or sign up and use the `token` in the signup/login response.
 
