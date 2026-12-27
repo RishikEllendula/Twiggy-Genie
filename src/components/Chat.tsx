@@ -32,6 +32,13 @@ export function Chat({ user, onCart, onTurnEnd, onOrderChange, prompt }: {
   const prevStatus = useRef(status);
   const busy = status === "submitted" || status === "streaming";
   const baseInput = useRef("");
+  const taRef = useRef<HTMLTextAreaElement>(null);
+  // grow the box with its content (typed or dictated) up to ~6 lines, then scroll inside it
+  useEffect(() => {
+    const el = taRef.current; if (!el) return;
+    el.style.height = "auto";
+    el.style.height = Math.min(el.scrollHeight + (el.offsetHeight - el.clientHeight), 168) + "px";
+  }, [input]);
   const [autoSend, setAutoSend] = useState(false);
   const voice = useVoice((text, final) => {
     const joined = (baseInput.current ? baseInput.current + " " : "") + text;
@@ -147,10 +154,10 @@ export function Chat({ user, onCart, onTurnEnd, onOrderChange, prompt }: {
       <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="border-t border-stone-200 p-3">
         <div className="flex items-end gap-2">
           <textarea
-            value={input} onChange={(e) => setInput(e.target.value)} rows={1} maxLength={2000} aria-label="Message Genie"
+            ref={taRef} value={input} onChange={(e) => setInput(e.target.value)} rows={1} maxLength={2000} aria-label="Message Genie"
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
             placeholder={busy ? "Genie is working…" : "Tell Genie what you feel like…"}
-            className="min-w-0 max-h-32 min-h-[44px] flex-1 resize-none rounded-xl border border-stone-300 px-3 py-2.5 outline-none transition focus:border-brand focus:shadow-md"
+            className="scroll-thin min-w-0 max-h-[168px] min-h-[44px] flex-1 resize-none overflow-y-auto rounded-xl border border-stone-300 bg-white px-3.5 py-[11px] text-[15px] leading-6 text-stone-900 outline-none transition-colors placeholder:text-stone-400 focus:border-brand"
           />
           {voice.supported && (
             <button type="button" onClick={() => { if (voice.listening) voice.stop(); else { baseInput.current = input.trim(); voice.start(); } }}

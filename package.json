@@ -17,6 +17,7 @@
     "ui:flow": "node scripts/ui/ui-flow.mjs",
     "eval": "tsx evals/run.ts",
     "group:smoke": "tsx scripts/group-smoke.ts",
+    "ui:live": "node scripts/ui/live-flow.mjs",
     "ui:group": "node scripts/ui/group-flow.mjs",
     "ui:map": "node scripts/ui/map-flow.mjs"
   },

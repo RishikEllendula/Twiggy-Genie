@@ -11,6 +11,7 @@ import { Explore } from "./Explore";
 import { OrdersView } from "./OrdersView";
 import { ProfileDialog } from "./ProfileDialog";
 import { RestaurantPage } from "./RestaurantPage";
+import { unlockAudio } from "./notify";
 import { allergenLabel, api, inr, type AddToCart, type Cart, type OrderView, type UserProfile, type View } from "./types";
 
 const LocationPicker = dynamic(() => import("./LocationPicker").then((m) => m.LocationPicker), { ssr: false });
@@ -62,6 +63,12 @@ export function GenieApp() {
   const refreshAll = useCallback(() => { void refreshCart(); void refreshOrders(); }, [refreshCart, refreshOrders]);
   const setCartAnimated = useCallback((c: Cart) => { setCart((old) => { if ((old?.item_count ?? 0) !== c.item_count) setBump((b) => b + 1); return c; }); }, []);
 
+  // browsers only allow sound after a user gesture: unlock it on the first click so the arrival chime can play later
+  useEffect(() => {
+    const unlock = () => { unlockAudio(); window.removeEventListener("pointerdown", unlock); window.removeEventListener("keydown", unlock); };
+    window.addEventListener("pointerdown", unlock); window.addEventListener("keydown", unlock);
+    return () => { window.removeEventListener("pointerdown", unlock); window.removeEventListener("keydown", unlock); };
+  }, []);
   useEffect(() => { void api<{ user: UserProfile }>("/api/auth/me").then((r) => setUser(r.ok ? r.data.user : null)); }, []);
   useEffect(() => { if (user) refreshAll(); }, [user, refreshAll]);
 
@@ -155,7 +162,7 @@ export function GenieApp() {
       {view.name !== "genie" && <Footer />}
 
       {drawer && (
-        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Your cart">
+        <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true" aria-label="Your cart">
           <div className="anim-fade-in absolute inset-0 bg-black/40" onClick={() => setDrawer(false)} />
           <div className="anim-drawer absolute right-0 top-0 flex h-full w-full max-w-md flex-col gap-4 overflow-y-auto bg-cream p-5 shadow-2xl">
             <div className="flex items-center justify-between"><h2 className="text-lg font-bold tracking-tight">Your order</h2><button onClick={() => setDrawer(false)} className="press rounded-full p-2 transition hover:bg-stone-200" aria-label="Close cart"><X className="h-5 w-5" /></button></div>

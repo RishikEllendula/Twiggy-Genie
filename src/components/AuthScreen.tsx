@@ -46,7 +46,7 @@ export function AuthScreen({ onAuthed }: { onAuthed: (u: UserProfile) => void })
             <p className="mt-4 text-lg text-white/80">&ldquo;Something spicy under ₹300, no peanuts.&rdquo; Genie finds dishes that are safe for you and orders after you confirm.</p>
             <ul className="mt-8 space-y-4">
               {POINTS.map(({ Icon, title, text }, i) => (
-                <li key={title} className="anim-fade-up flex gap-3" style={{ animationDelay: `${0.15 + i * 0.1}s` }}>
+                <li key={title} className="feature-row anim-fade-up flex gap-3" style={{ animationDelay: `${0.15 + i * 0.1}s` }}>
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/15 backdrop-blur"><Icon className="h-[18px] w-[18px]" /></span>
                   <span><span className="block font-semibold">{title}</span><span className="block text-sm text-white/75">{text}</span></span>
                 </li>
@@ -64,7 +64,7 @@ export function AuthScreen({ onAuthed }: { onAuthed: (u: UserProfile) => void })
 
           <div className="mt-6 grid grid-cols-3 rounded-lg bg-stone-100 p-1 text-sm font-medium" role="tablist">
             {([["guest", "Quick start"], ["login", "Log in"], ["signup", "Sign up"]] as [Tab, string][]).map(([t, l]) => (
-              <button type="button" role="tab" aria-selected={tab === t} key={t} onClick={() => { setTab(t); setErr(""); }} className={`press rounded-md py-2 transition ${tab === t ? "bg-white text-stone-900 shadow-sm" : "text-stone-600 hover:text-stone-900"}`}>{l}</button>
+              <button type="button" role="tab" aria-selected={tab === t} key={t} onClick={() => { setTab(t); setErr(""); }} className={`press rounded-md py-2 transition ${tab === t ? "bg-white text-stone-900 shadow-sm" : "text-stone-600 hover:bg-white/70 hover:text-stone-900"}`}>{l}</button>
             ))}
           </div>
 
@@ -85,7 +85,7 @@ export function AuthScreen({ onAuthed }: { onAuthed: (u: UserProfile) => void })
             )}
             {tab !== "login" && <ProfileFields value={profile} onChange={setProfile} withAddress />}
             {err && <p role="alert" className="anim-fade-in rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
-            <button disabled={busy} className="press w-full rounded-lg bg-brand py-3 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60">
+            <button disabled={busy} className="press btn-primary w-full rounded-lg bg-brand py-3 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-60">
               {busy ? "One moment…" : tab === "guest" ? "Start ordering" : tab === "login" ? "Log in" : "Create account"}
             </button>
             {tab === "guest" && <p className="text-center text-xs text-stone-500">No email needed. You can create an account any time.</p>}

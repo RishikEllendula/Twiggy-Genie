@@ -7,7 +7,7 @@ export interface ProfileDraft { diet: string; allergens: string[]; city: string;
 
 const label = "block text-xs font-semibold uppercase tracking-wide text-stone-500 mb-1.5";
 const chip = (on: boolean) =>
-  `press rounded-lg border px-3 py-1.5 text-sm font-medium transition duration-200 ${on ? "border-stone-900 bg-stone-900 text-white" : "border-stone-300 bg-white text-stone-700 hover:border-stone-900"}`;
+  `press chip rounded-lg border px-3 py-1.5 text-sm font-medium ${on ? "border-stone-900 bg-stone-900 text-white" : "border-stone-300 bg-white text-stone-700"}`;
 const BUDGETS = [200, 500, 1000, 2000];
 
 export function ProfileFields({ value, onChange, withAddress = false, hideLocation = false }: { value: ProfileDraft; onChange: (v: ProfileDraft) => void; withAddress?: boolean; hideLocation?: boolean }) {
