@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { CityPicker } from "./CityPicker";
 import { LocationField } from "./LocationField";
 import { ALLERGENS, CITIES, DIETS, allergenLabel } from "./types";
 
@@ -51,6 +52,8 @@ export function ProfileFields({ value, onChange, withAddress = false, hideLocati
       {!hideLocation && (
         <div>
           <span className={label}>City</span>
+          <CityPicker city={value.city} onPick={(c) => value.city !== c && set({ city: c, lat: undefined, lng: undefined, address: "" })} />
+          <p className="mb-2 mt-1.5 text-[11px] text-stone-500">Areas around our six cities are served from that city&apos;s kitchens. Other cities are coming soon.</p>
           <div className="flex flex-wrap gap-2">
             {CITIES.map((c) => (
               <button type="button" key={c} className={chip(value.city === c)} aria-pressed={value.city === c}
