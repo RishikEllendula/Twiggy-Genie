@@ -2,7 +2,9 @@
 
 Twiggy's food-ordering stack for the AI era: a **Commerce API**, a remote **MCP server**, and **Genie**, a web agent that uses the same MCP tools.
 
-> Work in progress. See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and current status.
+Built for India AI Open Round 2. All three parts are complete: auth and data, commerce API, MCP server, the Genie agent with its web app, guardrails, evals, and the bonus features (voice, Hinglish, group orders, weather and time of day). See [ARCHITECTURE.md](ARCHITECTURE.md) for the design, the guardrail decisions and the eval results.
+
+**Live app:** _add the Vercel link here after deploying_ · **MCP endpoint:** `/mcp` · **Health:** `/api/health`
 
 ## Run locally
 ```bash
