@@ -1,6 +1,6 @@
 import { authenticate } from "@/core/auth";
 import { getOrder } from "@/core/orders";
-import { fail } from "@/lib/http";
+import { fail, guard } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -12,7 +12,7 @@ const TERMINAL = new Set(["DELIVERED", "CANCELLED"]);
  * changes, until the order is delivered/cancelled. Serverless functions have a time limit, so the stream ends after
  * ~50s with `event: reconnect`; EventSource reconnects automatically and carries on.
  */
-export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
+async function GET_(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const user = await authenticate(req);
   if (!user) return fail(401, "Not authenticated");
   const { id } = await ctx.params;
@@ -52,3 +52,5 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache, no-transform", connection: "keep-alive", "x-accel-buffering": "no" },
   });
 }
+
+export const GET = guard(GET_);

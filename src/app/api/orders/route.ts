@@ -1,18 +1,18 @@
 import { z } from "zod";
 import { authenticate } from "@/core/auth";
 import { listOrders, placeOrder } from "@/core/orders";
-import { fail, ok, readJson, violation, zodMessage } from "@/lib/http";
+import { fail, ok, readJson, violation, zodMessage, guard } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
+async function GET_(req: Request) {
   const user = await authenticate(req);
   if (!user) return fail(401, "Not authenticated");
   return ok({ orders: await listOrders(user) });
 }
 
 /** Place an order. Requires the confirmation_id issued by POST /api/orders/preview. */
-export async function POST(req: Request) {
+async function POST_(req: Request) {
   const user = await authenticate(req);
   if (!user) return fail(401, "Not authenticated");
   const parsed = z
@@ -22,3 +22,6 @@ export async function POST(req: Request) {
   const r = await placeOrder(user, parsed.data.confirmation_id, parsed.data.confirm_high_value ?? false);
   return r.ok ? ok(r, { status: 201 }) : violation(r.error, "violations" in r ? r.violations : undefined);
 }
+
+export const GET = guard(GET_);
+export const POST = guard(POST_);

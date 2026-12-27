@@ -3,12 +3,12 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { createSession, publicUser, sessionCookie } from "@/core/auth";
 import { loginInput } from "@/core/profile";
-import { fail, ok, readJson, zodMessage } from "@/lib/http";
+import { fail, ok, readJson, zodMessage, guard } from "@/lib/http";
 
 // Compared against when the email is unknown, so response time does not reveal which emails exist.
 const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 10);
 
-export async function POST(req: Request) {
+async function POST_(req: Request) {
   const parsed = loginInput.safeParse(await readJson(req));
   if (!parsed.success) return fail(400, zodMessage(parsed.error));
   const { email, password } = parsed.data;
@@ -22,3 +22,5 @@ export async function POST(req: Request) {
   res.headers.set("Set-Cookie", sessionCookie(token, expiresAt));
   return res;
 }
+
+export const POST = guard(POST_);

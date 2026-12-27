@@ -23,11 +23,23 @@ export const ALLERGENS = ["peanut", "tree_nut", "dairy", "gluten", "soy", "egg",
 export const allergenLabel = (a: string) => a.replace("_", " ");
 export const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 
+const OFFLINE = "We could not reach the server. Check your connection and try again.";
+
+/** Never throws. Reads (GET) that fail on the network or with a 503 are retried once after a short pause. */
 export async function api<T = any>(path: string, init?: RequestInit): Promise<{ ok: boolean; status: number; data: T }> {
-  const res = await fetch(path, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
-  let data: any = null;
-  try { data = await res.json(); } catch { /* empty */ }
-  return { ok: res.ok, status: res.status, data };
+  const isRead = !init?.method || init.method.toUpperCase() === "GET";
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(path, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
+      let data: any = null;
+      try { data = await res.json(); } catch { /* empty */ }
+      if (res.status === 503 && isRead && attempt < 1) { await new Promise((r) => setTimeout(r, 700)); continue; }
+      return { ok: res.ok, status: res.status, data };
+    } catch {
+      if (isRead && attempt < 1) { await new Promise((r) => setTimeout(r, 700)); continue; }
+      return { ok: false, status: 0, data: { error: OFFLINE } as any };
+    }
+  }
 }
 
 export interface BrowseRestaurant {

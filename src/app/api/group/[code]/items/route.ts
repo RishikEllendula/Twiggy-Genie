@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { addGroupItem, removeGroupItem } from "@/core/group";
-import { fail, readJson, zodMessage } from "@/lib/http";
+import { fail, readJson, zodMessage, guard } from "@/lib/http";
 import { groupResponse } from "@/lib/group-http";
 import { clientIp, rateLimit } from "@/lib/ratelimit";
 
@@ -19,7 +19,7 @@ function limited(req: Request, code: string) {
   return !rateLimit(`group:${code}:${clientIp(req)}`, 30, 60_000).ok;
 }
 
-export async function POST(req: Request, ctx: { params: Promise<{ code: string }> }) {
+async function POST_(req: Request, ctx: { params: Promise<{ code: string }> }) {
   const { code } = await ctx.params;
   if (limited(req, code)) return fail(429, "Too many requests, slow down a little.");
   const p = add.safeParse(await readJson(req));
@@ -28,10 +28,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ code: string }
   return groupResponse(await addGroupItem(code, { name: d.member_name, diet: d.diet, allergens: d.allergens }, d.dish_id, d.quantity));
 }
 
-export async function DELETE(req: Request, ctx: { params: Promise<{ code: string }> }) {
+async function DELETE_(req: Request, ctx: { params: Promise<{ code: string }> }) {
   const { code } = await ctx.params;
   if (limited(req, code)) return fail(429, "Too many requests, slow down a little.");
   const p = del.safeParse(await readJson(req));
   if (!p.success) return fail(400, zodMessage(p.error));
   return groupResponse(await removeGroupItem(code, p.data.item_id, p.data.member_name));
 }
+
+export const POST = guard(POST_);
+export const DELETE = guard(DELETE_);

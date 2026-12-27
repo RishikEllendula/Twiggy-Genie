@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { getDb, schema } from "@/db/client";
 import { createSession, EVAL_TTL_MS } from "@/core/auth";
 import { evalProfileInput, resolveLocation } from "@/core/profile";
-import { fail, ok, readJson, zodMessage } from "@/lib/http";
+import { fail, ok, readJson, zodMessage, guard } from "@/lib/http";
 
 /**
  * Contract used by Twiggy's automated tests:
@@ -10,7 +10,7 @@ import { fail, ok, readJson, zodMessage } from "@/lib/http";
  *   -> creates a FRESH user with that profile -> {"token":"..."} usable as the MCP bearer token.
  * Every call makes a new isolated user (own cart, own orders).
  */
-export async function POST(req: Request) {
+async function POST_(req: Request) {
   const body = (await readJson(req)) ?? {};
   const parsed = evalProfileInput.safeParse(body);
   if (!parsed.success) return fail(400, zodMessage(parsed.error));
@@ -37,3 +37,5 @@ export async function POST(req: Request) {
   const { token } = await createSession(user.id, "eval", EVAL_TTL_MS);
   return ok({ token });
 }
+
+export const POST = guard(POST_);

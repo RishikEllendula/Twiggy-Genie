@@ -3,9 +3,9 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { createSession, publicUser, sessionCookie } from "@/core/auth";
 import { resolveLocation, serviceAreaProblem, signupInput } from "@/core/profile";
-import { fail, ok, readJson, zodMessage } from "@/lib/http";
+import { fail, ok, readJson, zodMessage, guard } from "@/lib/http";
 
-export async function POST(req: Request) {
+async function POST_(req: Request) {
   const parsed = signupInput.safeParse(await readJson(req));
   if (!parsed.success) return fail(400, zodMessage(parsed.error));
   const p = parsed.data;
@@ -37,3 +37,5 @@ export async function POST(req: Request) {
   res.headers.set("Set-Cookie", sessionCookie(token, expiresAt));
   return res;
 }
+
+export const POST = guard(POST_);

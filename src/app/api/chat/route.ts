@@ -1,7 +1,7 @@
 import { getWeather, weatherPrompt } from "@/core/weather";
 import { convertToModelMessages, isStepCount, streamText, type UIMessage } from "ai";
 import { authenticate, extractToken } from "@/core/auth";
-import { fail } from "@/lib/http";
+import { fail, guard } from "@/lib/http";
 import { rateLimit } from "@/lib/ratelimit";
 import { getGenieModel, lastUsed } from "@/agent/models";
 import { buildGenieTools, connectTwiggyMcp } from "@/agent/mcpTools";
@@ -15,7 +15,7 @@ const MAX_MESSAGES = 40;
 const MAX_TEXT = 2000;
 
 /** Genie: streaming agent whose tools are the Twiggy MCP tools. Auth: session cookie or bearer token. */
-export async function POST(req: Request) {
+async function POST_(req: Request) {
   const user = await authenticate(req);
   const token = extractToken(req);
   if (!user || !token) return fail(401, "Please sign in first.");
@@ -79,3 +79,5 @@ export async function POST(req: Request) {
     return fail(500, "Genie is unavailable right now. Please try again.");
   }
 }
+
+export const POST = guard(POST_);

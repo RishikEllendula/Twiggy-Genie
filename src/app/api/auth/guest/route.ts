@@ -2,11 +2,11 @@ import { randomUUID } from "node:crypto";
 import { getDb, schema } from "@/db/client";
 import { createSession, publicUser, sessionCookie } from "@/core/auth";
 import { evalProfileInput, resolveLocation, serviceAreaProblem } from "@/core/profile";
-import { fail, ok, readJson, zodMessage } from "@/lib/http";
+import { fail, ok, readJson, zodMessage, guard } from "@/lib/http";
 import { clientIp, rateLimit } from "@/lib/ratelimit";
 
 /** One-click demo account (no email/password) so a judge can try Genie immediately. Same profile fields as signup. */
-export async function POST(req: Request) {
+async function POST_(req: Request) {
   const rl = rateLimit(`guest:${clientIp(req)}`, 15, 3600_000);
   if (!rl.ok) return fail(429, "Too many guest accounts from this network. Please sign up instead or try later.");
   const parsed = evalProfileInput.safeParse((await readJson(req)) ?? {});
@@ -26,3 +26,5 @@ export async function POST(req: Request) {
   res.headers.set("Set-Cookie", sessionCookie(token, expiresAt));
   return res;
 }
+
+export const POST = guard(POST_);

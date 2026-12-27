@@ -2,16 +2,16 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { authenticate, publicUser } from "@/core/auth";
 import { profileUpdateInput, resolveLocation, normalizeCity, serviceAreaProblem } from "@/core/profile";
-import { fail, ok, readJson, zodMessage } from "@/lib/http";
+import { fail, ok, readJson, zodMessage, guard } from "@/lib/http";
 
-export async function GET(req: Request) {
+async function GET_(req: Request) {
   const user = await authenticate(req);
   if (!user) return fail(401, "Not authenticated");
   return ok({ user: publicUser(user) });
 }
 
 /** Update profile: diet, allergens, budget, city, address. */
-export async function PATCH(req: Request) {
+async function PATCH_(req: Request) {
   const user = await authenticate(req);
   if (!user) return fail(401, "Not authenticated");
   const parsed = profileUpdateInput.safeParse(await readJson(req));
@@ -48,3 +48,6 @@ export async function PATCH(req: Request) {
     .returning();
   return ok({ user: publicUser(updated) });
 }
+
+export const GET = guard(GET_);
+export const PATCH = guard(PATCH_);

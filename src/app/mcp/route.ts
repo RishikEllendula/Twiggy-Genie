@@ -1,5 +1,6 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { userFromToken } from "@/core/auth";
+import { isTransient } from "@/lib/http";
 import { createTwiggyServer } from "@/mcp/server";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ function bearer(req: Request): string | null {
   return m ? m[1].trim() : null;
 }
 
-async function handle(req: Request): Promise<Response> {
+async function handleInner(req: Request): Promise<Response> {
   const token = bearer(req);
   const user = token ? await userFromToken(token) : null;
   if (!user) {
@@ -40,6 +41,16 @@ async function handle(req: Request): Promise<Response> {
   const res = await transport.handleRequest(req);
   for (const [k, v] of Object.entries(CORS)) res.headers.set(k, v);
   return res;
+}
+
+async function handle(req: Request): Promise<Response> {
+  try {
+    return await handleInner(req);
+  } catch (e) {
+    const transient = isTransient(e);
+    console.error(`[mcp] ${transient ? "transient" : "unexpected"} error:`, (e as Error)?.message?.slice(0, 200));
+    return json(transient ? 503 : 500, { jsonrpc: "2.0", error: { code: -32603, message: transient ? "Temporarily unavailable, please retry." : "Internal error." }, id: null }, transient ? { "retry-after": "2" } : {});
+  }
 }
 
 export const GET = handle;

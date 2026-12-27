@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { authenticate } from "@/core/auth";
 import { addItem, removeItem } from "@/core/cart";
-import { fail, ok, readJson, violation, zodMessage } from "@/lib/http";
+import { fail, ok, readJson, violation, zodMessage, guard } from "@/lib/http";
 
 /** PATCH {quantity}: set an exact quantity ("make it two"). 0 removes the line. */
-export async function PATCH(req: Request, ctx: { params: Promise<{ dishId: string }> }) {
+async function PATCH_(req: Request, ctx: { params: Promise<{ dishId: string }> }) {
   const user = await authenticate(req);
   if (!user) return fail(401, "Not authenticated");
   const parsed = z.object({ quantity: z.number().int().min(0) }).safeParse(await readJson(req));
@@ -14,10 +14,13 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ dishId: strin
   return r.ok ? ok(r.cart) : violation(r.error);
 }
 
-export async function DELETE(req: Request, ctx: { params: Promise<{ dishId: string }> }) {
+async function DELETE_(req: Request, ctx: { params: Promise<{ dishId: string }> }) {
   const user = await authenticate(req);
   if (!user) return fail(401, "Not authenticated");
   const { dishId } = await ctx.params;
   const r = await removeItem(user, dishId);
   return r.ok ? ok(r.cart) : violation(r.error);
 }
+
+export const PATCH = guard(PATCH_);
+export const DELETE = guard(DELETE_);

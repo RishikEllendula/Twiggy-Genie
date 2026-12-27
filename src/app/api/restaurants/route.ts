@@ -1,6 +1,6 @@
 import { authenticate } from "@/core/auth";
 import { searchRestaurants } from "@/core/catalog";
-import { bool, fail, num, ok } from "@/lib/http";
+import { bool, fail, num, ok, guard } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
  *      &max_eta=30&min_spice=3&max_spice=5&include_closed=false&sort=rating|eta|price&limit=8&city=
  * Results are always safe for the caller's diet + allergens.
  */
-export async function GET(req: Request) {
+async function GET_(req: Request) {
   const user = await authenticate(req);
   if (!user) return fail(401, "Not authenticated");
   const sp = new URL(req.url).searchParams;
@@ -33,3 +33,5 @@ export async function GET(req: Request) {
   });
   return ok(data);
 }
+
+export const GET = guard(GET_);

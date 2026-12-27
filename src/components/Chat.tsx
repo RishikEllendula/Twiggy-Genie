@@ -144,7 +144,7 @@ export function Chat({ user, onCart, onTurnEnd, onOrderChange, prompt }: {
         )}
         {error && (
           <div role="alert" className="flex items-center justify-between gap-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
-            <span>{error.message?.includes("429") || /slow down/i.test(error.message) ? "You're going a bit fast. Wait a few seconds and try again." : "Something went wrong reaching Genie."}</span>
+            <span>{error.message?.includes("429") || /slow down/i.test(error.message) ? "You're going a bit fast. Wait a few seconds and try again." : /503|database|fetch failed|network/i.test(error.message) ? "Genie could not reach the server for a moment. Please try again." : "Something went wrong reaching Genie."}</span>
             <button onClick={() => regenerate()} className="rounded-lg border border-red-300 px-3 py-1 font-medium hover:bg-red-100">Retry</button>
           </div>
         )}
